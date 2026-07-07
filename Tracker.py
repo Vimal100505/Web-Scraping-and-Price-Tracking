@@ -10,6 +10,8 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import time
 import os
+import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dotenv import load_dotenv
 from datetime import datetime
 import re
@@ -202,80 +204,95 @@ Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
         print(f"❌ Unexpected Error: {e}")
 
 
+def load_products():
+    with open('products.json', 'r') as f:
+        return json.load(f)
+
+
+def scrape_all_products(products):
+    results = []
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = {executor.submit(scrape_price, p['url'], p['css_selector']): p for p in products}
+        for future in as_completed(futures):
+            product = futures[future]
+            try:
+                price = future.result()
+                results.append((product, price))
+            except Exception as e:
+                print(f"❌ [{product['name']}] Thread error: {e}")
+                results.append((product, None))
+    return results
+
+
 def main():
-    """
-    Main function to run the price tracker
-    """
     print("=" * 60)
-    print("🛒 Web Scraper and Price Tracker Started")
+    print("🛒 Multi-Product Price Tracker Started")
     print("=" * 60)
-    
-    # Configuration - Update these values
-    PRODUCT_URL = os.getenv('PRODUCT_URL', 'https://example.com/product')
-    CSS_SELECTOR = os.getenv('CSS_SELECTOR', '.price')  # Update with actual selector
-    TARGET_PRICE = float(os.getenv('TARGET_PRICE', '100.00'))
-    PRODUCT_NAME = os.getenv('PRODUCT_NAME', 'Product')
-    CHECK_INTERVAL = int(os.getenv('CHECK_INTERVAL', '86400'))  # 24 hours in seconds
-    
-    print(f"\n📋 Configuration:")
-    print(f"   Product: {PRODUCT_NAME}")
-    print(f"   URL: {PRODUCT_URL}")
-    print(f"   CSS Selector: {CSS_SELECTOR}")
-    print(f"   Target Price: ₹{TARGET_PRICE:.2f}")
-    print(f"   Check Interval: {CHECK_INTERVAL / 3600:.1f} hours")
+
+    products = load_products()
+    CHECK_INTERVAL = int(os.getenv('CHECK_INTERVAL', '86400'))
+
+    print(f"\n📋 Tracking {len(products)} product(s):")
+    for p in products:
+        print(f"   - {p['name']} | Target: ₹{p['target_price']} | {p['url']}")
     print("=" * 60)
-    
-    # Continuous monitoring loop
+
     while True:
         try:
-            print(f"\n⏰ Checking price at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-            
-            # Scrape current price
-            current_price = scrape_price(PRODUCT_URL, CSS_SELECTOR)
-            
-            # Check if price dropped and send alert if needed
-            if current_price is not None:
-                check_price_and_alert(current_price, TARGET_PRICE, PRODUCT_URL, PRODUCT_NAME)
-            
-            # Wait before next check
+            print(f"\n⏰ Checking prices at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+
+            results = scrape_all_products(products)
+
+            alerts = []
+            for product, current_price in results:
+                if current_price is None:
+                    print(f"⏭️  [{product['name']}] Skipped — could not get price.")
+                    continue
+
+                name         = product['name']
+                target_price = product['target_price']
+                url          = product['url']
+
+                print(f"   {name}: ₹{current_price:.2f} (Target: ₹{target_price:.2f})")
+
+                if current_price <= target_price:
+                    print(f"   🎉 Price dropped for {name}!")
+                    alerts.append({
+                        'name':          name,
+                        'url':           url,
+                        'current_price': current_price,
+                        'target_price':  target_price,
+                    })
+
+            if alerts:
+                for a in alerts:
+                    send_email_alert(a['current_price'], a['target_price'],
+                                     a['url'], a['name'])
+            else:
+                print("\n📭 No prices below target. No email sent.")
+
             print(f"\n💤 Sleeping for {CHECK_INTERVAL / 3600:.1f} hours...")
             print(f"   Next check at: {datetime.fromtimestamp(time.time() + CHECK_INTERVAL).strftime('%Y-%m-%d %H:%M:%S')}")
             print("-" * 60)
-            
+
             time.sleep(CHECK_INTERVAL)
-            
+
         except KeyboardInterrupt:
             print("\n\n🛑 Price tracker stopped by user")
             break
         except Exception as e:
-            print(f"\n❌ Unexpected error in main loop: {e}")
-            print(f"⏳ Waiting 1 hour before retry...")
-            time.sleep(3600)  # Wait 1 hour before retrying on error
+            print(f"\n❌ Unexpected error: {e}")
+            print("⏳ Waiting 1 hour before retry...")
+            time.sleep(3600)
 
 
 if __name__ == "__main__":
-    # Verify environment variables are set
     required_vars = ['SENDER_EMAIL', 'SENDER_PASSWORD', 'RECEIVER_EMAIL']
     missing_vars = [var for var in required_vars if not os.getenv(var)]
-    
+
     if missing_vars:
-        print("⚠️  WARNING: Missing required environment variables:")
+        print("⚠️  Missing environment variables:")
         for var in missing_vars:
             print(f"   - {var}")
-        print("\nPlease set these variables before running the tracker.")
-        print("Example:")
-        print("   export SENDER_EMAIL='your_email@gmail.com'")
-        print("   export SENDER_PASSWORD='your_app_password'")
-        print("   export RECEIVER_EMAIL='recipient@example.com'")
-        print("\nOptional variables:")
-        print("   - PRODUCT_URL (default: https://example.com/product)")
-        print("   - CSS_SELECTOR (default: .price)")
-        print("   - TARGET_PRICE (default: 100.00)")
-        print("   - PRODUCT_NAME (default: Product)")
-        print("   - CHECK_INTERVAL (default: 86400 seconds / 24 hours)")
-        print("   - SMTP_SERVER (default: smtp.gmail.com)")
-        print("   - SMTP_PORT (default: 587)")
     else:
         main()
-        
-        

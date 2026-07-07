@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Puma sneakers",
+    "url": "https://amzn.in/d/0hwQSuHN",
+    "css_selector": ".a-price-whole",
+    "target_price": 1600
+  },
+  {
+    "name": "nike sneakers",
+    "url": "https://www.amazon.in/Nike-Court-Vision-Black-Black-Black/dp/B098F2HXRF/ref=sr_1_13?crid=3NNARBCA6U8HO&dib=eyJ2IjoiMSJ9.LjvPylHwvXyLimaKZwmYVEEcmO2TZ5gSuozp8v6kKlAniu-yYD-QN7hFBXICk9P6J_Y4ux__dB7XQcjwccK900ZwP_v6HTdJqWIcZ7D4U0WeG_4etKFdSAMELyhI9uIG_kulKwOrg92rl9zBtqZH94GMoWJe8F0qpdLeDkVw8JWbJVF5CQo1xvLxyO6ZtNx9aIEDuoEfZfXxpocqP9mtonLnASfCt6S43RBUhUC71CzXlVHSr6B4FzaF7fT-JF5d2x4D-Vm1gOzUB48OQ-O0P3WzQFk8nsCJEjQ3UYMmGhE.gkTpL2yBa5Tbb5GmRsvT-13qLJzWCgDaBRiiCfs4M0k&dib_tag=se&keywords=nike%2Bsneakers&qid=1783439020&sprefix=ni%2Bsneakers%2Caps%2C406&sr=8-13&th=1&psc=1",
+    "css_selector": ".a-price-whole",
+    "target_price": 4900
+  }
+]
